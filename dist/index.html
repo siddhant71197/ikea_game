@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover"
+    />
+    <!-- The app opens onto the BLUE boot overlay and stays blue-mastheaded on
+         every screen, so the browser chrome matches it. A white theme-color
+         here is a white strip above a blue page on Android — the single most
+         visible "web page in a wrapper" tell there is.
+         brand-sync: BRAND.colors.blue -->
+    <meta name="theme-color" content="#0058a3" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <!-- black-translucent, not default: a light status bar puts black glyphs on
+         IKEA blue, which fails contrast and reads as a bug on iOS. -->
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <!-- brand-sync: BRAND.assets.favicon -->
+    <link rel="icon" href="./brand/favicon.svg" />
+    <!-- brand-sync: BRAND.assets.square -->
+    <link rel="apple-touch-icon" href="./brand/mark-square.svg" />
+    <!-- Preloaded in the order the app needs them: the logo paints on the boot
+         overlay and the splash hero, the wordmark cuts paint the HUD and the
+         floor watermark. Anything not needed in the first two seconds is
+         deliberately NOT preloaded. -->
+    <!-- brand-sync: BRAND.assets.logo -->
+    <link rel="preload" as="image" href="./brand/logo.svg" />
+    <!-- brand-sync: BRAND.assets.wordmarkBlue -->
+    <link rel="preload" as="image" href="./brand/wordmark-blue.svg" />
+    <!-- brand-sync: BRAND.assets.wordmarkWhite -->
+    <link rel="preload" as="image" href="./brand/wordmark-white.svg" />
+    <!-- brand-sync: BRAND.fullName -->
+    <title>IKEA SHORTCUT</title>
+    <style>
+      /* Critical CSS is inline so the first paint never waits on a stylesheet
+         request. Everything here that duplicates a theme.ts value carries a
+         brand-sync marker, and tools/check-brand.mjs resolves each marker
+         against theme.ts and asserts the value actually matches — so
+         `grep brand-sync index.html` is the complete list of duplicated values
+         and it cannot silently go stale. */
+      :root {
+        color-scheme: light;
+      }
+      * {
+        margin: 0;
+        padding: 0;
+        box-sizing: border-box;
+      }
+      html,
+      body {
+        width: 100%;
+        height: 100%;
+        overflow: hidden;
+        /* brand-sync: BRAND.colors.blue */
+        background: #0058a3;
+        overscroll-behavior: none;
+        -webkit-tap-highlight-color: transparent;
+      }
+      body {
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        /* IKEA's own --ikea-font, verbatim. "Noto IKEA" never resolves — we
+           ship zero webfonts — but "Noto Sans" and Roboto are INSTALLED system
+           faces on Android, so on the majority platform this renders in a
+           typeface IKEA themselves nominate rather than a generic fallback we
+           settled for. If the brand ever supplies Noto IKEA, turning it on is
+           one @font-face and no other edit anywhere. */
+        font-family: 'Noto IKEA', 'Noto Sans', Roboto, 'Open Sans', system-ui, -apple-system,
+          BlinkMacSystemFont, 'Segoe UI', sans-serif;
+      }
+      #game {
+        display: block;
+        /* touch-action:none is load-bearing — without it Chrome arbitrates
+           every drag against scrolling first, which reads to the player as a
+           trolley that ignores their swipes. */
+        touch-action: none;
+        -webkit-user-select: none;
+        user-select: none;
+      }
+
+      /* ── Boot splash ─────────────────────────────────────────────────────
+         IKEA BLUE, with the logo — the same ground the masthead and the first
+         canvas frame use. A boot screen whose only job is to bridge to the
+         first frame MUST be that frame's colour; any other choice buys a
+         visible flash at the exact moment the player is deciding whether this
+         thing is well made.                                                 */
+      #boot {
+        position: fixed;
+        inset: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 26px;
+        /* brand-sync: BRAND.colors.blue */
+        background: #0058a3;
+        transition: opacity 0.35s ease;
+      }
+      #boot.hidden {
+        opacity: 0;
+        pointer-events: none;
+      }
+      #boot img {
+        width: min(58vw, 320px);
+        height: auto;
+      }
+      #boot p {
+        /* brand-sync: COLORS.textInverse */
+        color: #ffffff;
+        opacity: 0.72;
+        font-size: 12px;
+        letter-spacing: 0.28em;
+        text-transform: uppercase;
+        font-weight: 700;
+      }
+      /* A yellow sweep in a deep-blue track. Square ends, no radius — yellow is
+         the only accent on an IKEA blue surface, exactly as in the real store. */
+      #boot .rule {
+        width: min(58vw, 320px);
+        height: 4px;
+        /* brand-sync: BRAND.colors.bluePressed */
+        background: #003e72;
+        overflow: hidden;
+      }
+      #boot .rule span {
+        display: block;
+        width: 38%;
+        height: 100%;
+        /* brand-sync: BRAND.colors.yellow */
+        background: #ffdb00;
+        animation: sweep 1.1s ease-in-out infinite;
+      }
+      @keyframes sweep {
+        0% {
+          transform: translateX(-100%);
+        }
+        100% {
+          transform: translateX(260%);
+        }
+      }
+      @media (prefers-reduced-motion: reduce) {
+        #boot {
+          transition: none;
+        }
+        #boot .rule span {
+          animation: none;
+          width: 100%;
+        }
+      }
+
+      /* ── Ad slot ─────────────────────────────────────────────────────────
+         A DOM overlay, deliberately NOT canvas-drawn: real ad tags (GPT /
+         AdSense / IMA) render their own iframes and cannot paint into a 2D
+         context, so canvas art would be discarded the day a live tag is wired
+         in. Anchored above the safe-area inset so it clears the home
+         indicator — which on this game also keeps it clear of the D-pad, the
+         one control the player's thumb lives on.                            */
+      #ad-slot {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        display: flex;
+        justify-content: center;
+        align-items: flex-end;
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        /* No scrim: the creative supplies its own solid blue ground, and a
+           fade-up would smudge the bottom edge of the white splash and the
+           paper receipt. */
+        background: transparent;
+        transform: translateY(0);
+        transition:
+          transform 0.22s ease,
+          opacity 0.22s ease;
+        opacity: 1;
+        z-index: 10;
+      }
+      /* Hidden for the whole live round: slides out AND stops taking input, so
+         a swipe that runs off the bottom of the maze can never hit it. */
+      #ad-slot[data-hidden='true'] {
+        transform: translateY(110%);
+        opacity: 0;
+        pointer-events: none;
+      }
+      /* THE ONLY SHADOW IN THE ENTIRE BUILD — and it is IKEA's only shadow,
+         verbatim. Everything on the canvas uses inset borders and background
+         steps instead, which is both what the design system does and what our
+         shadowBlur ban requires. Here, in the DOM, box-shadow is free. */
+      /* brand-sync: SHADOW.card */
+      #ad-frame {
+        box-shadow: 0 4px 16px #0000001a;
+      }
+
+      .sr-only {
+        position: absolute;
+        width: 1px;
+        height: 1px;
+        overflow: hidden;
+        clip: rect(0 0 0 0);
+        white-space: nowrap;
+      }
+    </style>
+    <script type="module" crossorigin src="./assets/index-C7C6H8p1.js"></script>
+  </head>
+  <body>
+    <!-- brand-sync: COPY.a11yCanvas -->
+    <p class="sr-only">
+      IKEA Shortcut. Steer a shopping trolley through an IKEA store, collect your list, and reach
+      the checkouts before closing. This game is played visually and requires sight and a pointing
+      device.
+    </p>
+    <!-- brand-sync: BRAND.fullName -->
+    <canvas id="game" role="img" aria-label="IKEA Shortcut game board"></canvas>
+    <div id="boot">
+      <!-- brand-sync: BRAND.assets.logo -->
+      <img src="./brand/logo.svg" alt="IKEA" />
+      <div class="rule"><span></span></div>
+      <!-- brand-sync: COPY.bootLine -->
+      <p>Opening the doors…</p>
+    </div>
+    <!-- Filled by src/ui/adSlot.ts from AD in theme.ts. Replace the house
+         creative with a real ad tag by mounting into #ad-creative. -->
+    <div id="ad-slot" data-hidden="true" aria-label="Advertisement"></div>
+  </body>
+</html>

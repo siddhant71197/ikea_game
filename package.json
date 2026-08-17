@@ -1,0 +1,19 @@
+{
+  "name": "ikea-shortcut",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite --host",
+    "build": "tsc --noEmit && node tools/check-layering.mjs && node tools/check-brand.mjs && node tools/validate-maze.ts && vite build",
+    "preview": "vite preview --host",
+    "check": "tsc --noEmit",
+    "check:layering": "node tools/check-layering.mjs",
+    "check:brand": "node tools/check-brand.mjs",
+    "validate": "node tools/validate-maze.ts"
+  },
+  "devDependencies": {
+    "typescript": "^5.7.2",
+    "vite": "^6.0.5"
+  }
+}
